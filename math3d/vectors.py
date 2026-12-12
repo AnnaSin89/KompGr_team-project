@@ -9,10 +9,11 @@ class Vector2:
     y: float
 
     def __add__(self, other: Vector2) -> Vector2:
-        raise NotImplementedError("Часть 2: Vector2.__add__")
+        return Vector2(self.x + other.x, self.y + other.y)
 
     def __sub__(self, other: Vector2) -> Vector2:
-        raise NotImplementedError("Часть 2: Vector2.__sub__")
+        return Vector2(self.x - other.x, self.y - other.y)
+
 
     def __mul__(self, scalar: float) -> Vector2:
         raise NotImplementedError("Часть 2: Vector2.__mul__")
