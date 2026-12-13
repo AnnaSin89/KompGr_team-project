@@ -14,12 +14,13 @@ class Vector2:
     def __sub__(self, other: Vector2) -> Vector2:
         return Vector2(self.x - other.x, self.y - other.y)
 
-
     def __mul__(self, scalar: float) -> Vector2:
-        raise NotImplementedError("Часть 2: Vector2.__mul__")
+        return Vector2(self.x * scalar, self.y * scalar)
 
     def __truediv__(self, scalar: float) -> Vector2:
-        raise NotImplementedError("Часть 2: Vector2.__truediv__")
+        if scalar == 0:
+            raise ZeroDivisionError("Деление на ноль")
+        return Vector2(self.x / scalar, self.y / scalar)
 
     def length(self) -> float:
         raise NotImplementedError("Часть 2: Vector2.length")
