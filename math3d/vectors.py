@@ -1,6 +1,6 @@
 from __future__ import annotations
-
 from dataclasses import dataclass
+from math import sqrt
 
 
 @dataclass
@@ -23,13 +23,17 @@ class Vector2:
         return Vector2(self.x / scalar, self.y / scalar)
 
     def length(self) -> float:
-        raise NotImplementedError("Часть 2: Vector2.length")
+        return sqrt(self.x ** 2 + self.y ** 2)
 
     def normalized(self) -> Vector2:
-        raise NotImplementedError("Часть 2: Vector2.normalized")
+        length = self.length()
+        if length == 0:
+            raise ValueError("Нельзя нормализовать нулевой вектор")
+        return self / length
 
     def dot(self, other: Vector2) -> float:
-        raise NotImplementedError("Часть 2: Vector2.dot")
+        return self.x * other.x + self.y * other.y
+
 
 @dataclass
 class Vector3:
