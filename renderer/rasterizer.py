@@ -95,3 +95,46 @@ def rasterize_triangle(
                     pixel_color = sample_texture(texture, u, v)
 
             framebuffer.set_pixel(x, y, z, pixel_color)
+
+def draw_line(
+    framebuffer: FrameBuffer,
+    start: RasterVertex,
+    end: RasterVertex,
+    color: tuple[int, int, int],
+) -> None:
+    p0 = start.position
+    p1 = end.position
+
+    dx = p1.x - p0.x
+    dy = p1.y - p0.y
+    dz = p1.z - p0.z
+
+    steps = ceil(max(abs(dx), abs(dy)))
+
+    if steps == 0:
+        framebuffer.set_pixel(
+            round(p0.x), round(p0.y), min(p0.z, p1.z) - 1e-6, color
+        )
+        return
+
+    for i in range(steps + 1):
+        t = i / steps
+
+        x = round(p0.x + dx * t)
+        y = round(p0.y + dy * t)
+        z = p0.z + dz * t
+
+        # Небольшое смещение глубины для отображения сетки.
+        framebuffer.set_pixel(x, y, z - 1e-6, color)
+
+
+def draw_triangle_wireframe(
+    framebuffer: FrameBuffer,
+    v0: RasterVertex,
+    v1: RasterVertex,
+    v2: RasterVertex,
+    color: tuple[int, int, int],
+) -> None:
+    draw_line(framebuffer, v0, v1, color)
+    draw_line(framebuffer, v1, v2, color)
+    draw_line(framebuffer, v2, v0, color)
