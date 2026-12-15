@@ -12,13 +12,30 @@ class FrameBuffer:
         self.height = height
         self.pixels = bytearray()
         self.z_buffer = []
-        # Выделение буферов и их заполнение — часть 3.
+
+        self.clear((0, 0, 0))
 
     def clear(self, color: tuple[int, int, int]) -> None:
-        raise NotImplementedError("Часть 3: clear")
+        pixel_count = self.width * self.height
+
+        self.pixels = bytearray(color) * pixel_count
+        self.z_buffer = [float("inf")] * pixel_count
 
     def set_pixel(self, x: int, y: int, z: float, color: tuple[int, int, int]) -> None:
-        raise NotImplementedError("Часть 3: set_pixel")
+        if not (0 <= x < self.width and 0 <= y < self.height):
+            return
+
+        index = y * self.width + x
+
+        if z < self.z_buffer[index]:
+            offset = index * 3
+
+            self.pixels[offset:offset + 3] = bytes(color)
+            self.z_buffer[index] = z
 
     def to_image(self) -> Image.Image:
-        raise NotImplementedError("Часть 3: to_image")
+        return Image.frombytes(
+            "RGB",
+            (self.width, self.height),
+            bytes(self.pixels),
+        )
