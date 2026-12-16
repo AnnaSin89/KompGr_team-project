@@ -1,5 +1,5 @@
 import unittest
-from math3d.vectors import Vector2, Vector3
+from math3d.vectors import Vector2, Vector3, Vector4
 
 
 class TestVector2(unittest.TestCase):
@@ -176,6 +176,78 @@ class TestVector3(unittest.TestCase):
         self.assertEqual(b, Vector3(4, 5, 6))
 
 
+
+class TestVector4(unittest.TestCase):
+
+    def test_add(self):
+        a = Vector4(1, 2, 3, 4)
+        b = Vector4(5, 6, 7, 8)
+        self.assertEqual(a + b, Vector4(6, 8, 10, 12))
+
+    def test_sub(self):
+        a = Vector4(1, 2, 3, 4)
+        b = Vector4(5, 6, 7, 8)
+        self.assertEqual(a - b, Vector4(-4, -4, -4, -4))
+
+    def test_mul(self):
+        a = Vector4(1, 2, 3, 4)
+        self.assertEqual(a * 2, Vector4(2, 4, 6, 8))
+        self.assertEqual(a * -2, Vector4(-2, -4, -6, -8))
+
+    def test_div(self):
+        a = Vector4(2, 4, 6, 8)
+        self.assertEqual(a / 2, Vector4(1, 2, 3, 4))
+
+    def test_div_zero(self):
+        a = Vector4(1, 2, 3, 4)
+        with self.assertRaises(ZeroDivisionError):
+            a / 0
+
+    def test_length(self):
+        a = Vector4(1, 2, 2, 4)
+        self.assertAlmostEqual(a.length(), 5)
+
+    def test_normalized(self):
+        a = Vector4(1, 2, 2, 4)
+        result = a.normalized()
+        self.assertAlmostEqual(result.x, 0.2)
+        self.assertAlmostEqual(result.y, 0.4)
+        self.assertAlmostEqual(result.z, 0.4)
+        self.assertAlmostEqual(result.w, 0.8)
+        self.assertAlmostEqual(result.length(), 1)
+
+    def test_normalized_zero(self):
+        a = Vector4(0, 0, 0, 0)
+        with self.assertRaises(ValueError):
+            a.normalized()
+
+    def test_dot(self):
+        a = Vector4(1, 2, 3, 4)
+        b = Vector4(5, 6, 7, 8)
+        self.assertEqual(a.dot(b), 70)
+
+    def test_zero_vector_operations(self):
+        a = Vector4(1, 2, 3, 4)
+        zero = Vector4(0, 0, 0, 0)
+        self.assertEqual(a + zero, a)
+        self.assertEqual(a - a, zero)
+        self.assertEqual(a * 0, zero)
+        self.assertEqual(zero.length(), 0)
+        self.assertEqual(a.dot(zero), 0)
+
+    def test_operations_do_not_change_vectors(self):
+        a = Vector4(1, 2, 3, 4)
+        b = Vector4(5, 6, 7, 8)
+
+        a + b
+        a - b
+        a * 2
+        a / 2
+        a.normalized()
+        a.dot(b)
+
+        self.assertEqual(a, Vector4(1, 2, 3, 4))
+        self.assertEqual(b, Vector4(5, 6, 7, 8))
 
 if __name__ == "__main__":
     unittest.main()
