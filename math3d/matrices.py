@@ -9,11 +9,35 @@ from math3d.vectors import Vector3, Vector4
 class Matrix3:
     data: list[list[float]]
 
+    def __post_init__(self):
+        if len(self.data) != 3:
+            raise ValueError("Матрица должна иметь 3 строки")
+
+        for row in self.data:
+            if len(row) != 3:
+                raise ValueError("Строка должна иметь 3 элемента")
+
+            for value in row:
+                if not isinstance(value, (int, float)):
+                    raise ValueError("Элементы должны быть числами")
+
     def __add__(self, other: Matrix3) -> Matrix3:
-        raise NotImplementedError("Часть 2: Matrix3.__add__")
+        result = Matrix3.zero()
+
+        for i in range(3):
+            for j in range(3):
+                result.data[i][j] = self.data[i][j] + other.data[i][j]
+
+        return result
 
     def __sub__(self, other: Matrix3) -> Matrix3:
-        raise NotImplementedError("Часть 2: Matrix3.__sub__")
+        result = Matrix3.zero()
+
+        for i in range(3):
+            for j in range(3):
+                result.data[i][j] = self.data[i][j] - other.data[i][j]
+
+        return result
 
     def __matmul__(self, other: Matrix3 | Vector3) -> Matrix3 | Vector3:
         raise NotImplementedError("Часть 2: Matrix3.__matmul__")
@@ -26,11 +50,19 @@ class Matrix3:
 
     @classmethod
     def identity(cls) -> Matrix3:
-        raise NotImplementedError("Часть 2: Matrix3.identity")
+        return cls([
+            [1, 0, 0],
+            [0, 1, 0],
+            [0, 0, 1]
+        ])
 
     @classmethod
     def zero(cls) -> Matrix3:
-        raise NotImplementedError("Часть 2: Matrix3.zero")
+        return cls([
+            [0, 0, 0],
+            [0, 0, 0],
+            [0, 0, 0]
+        ])
 
 @dataclass
 class Matrix4:
