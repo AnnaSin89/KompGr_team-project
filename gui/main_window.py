@@ -4,6 +4,7 @@ from tkinter import ttk
 
 from core.scene import Scene
 from core.render_settings import RenderSettings
+from gui.controller import Controller
 
 
 class MainWindow:
@@ -39,6 +40,9 @@ class MainWindow:
 
         self.refresh_model_list()
         self.refresh_camera_list()
+
+        self.controller = Controller(self)
+        self.controller.bind_events()
 
     def _create_menu(self):
         self.menu_bar = tk.Menu(self.root)

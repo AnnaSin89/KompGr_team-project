@@ -1,0 +1,334 @@
+
+import unittest
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock, patch
+
+from core.scene import Scene
+from gui.controller import Controller
+from model_io.obj_reader import read_obj
+
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+class ControllerTest(unittest.TestCase):
+
+    def setUp(self):
+        self.window = Mock()
+        self.window.scene = Scene()
+
+        self.window.buttons = {
+            "add_model": Mock(),
+            "remove_model": Mock()
+        }
+
+        self.controller = Controller(self.window)
+
+        self.prepare_patcher = patch(
+            "gui.controller.prepare_mesh",
+            side_effect=deepcopy
+        )
+
+        self.mock_prepare = self.prepare_patcher.start()
+        self.addCleanup(self.prepare_patcher.stop)
+
+    def test_load_model(self):
+        model = self.controller.load_model(
+            FIXTURES / "triangle.obj"
+        )
+
+        self.assertEqual(model.name, "triangle")
+        self.assertEqual(model.id, 0)
+        self.assertEqual(len(model.mesh.vertices), 3)
+        self.assertEqual(len(model.mesh.faces), 1)
+
+        self.assertEqual(
+            self.window.scene.models,
+            [model]
+        )
+
+        self.assertEqual(
+            self.window.scene.get_active_model(),
+            model
+        )
+
+    def test_prepare_mesh_called(self):
+        model = self.controller.load_model(
+            FIXTURES / "triangle.obj"
+        )
+
+        self.mock_prepare.assert_called_once_with(
+            model.mesh
+        )
+
+        self.assertIsNot(
+            model.mesh,
+            model.render_mesh
+        )
+
+    def test_load_without_renderer(self):
+        self.mock_prepare.side_effect = NotImplementedError
+
+        model = self.controller.load_model(
+            FIXTURES / "triangle.obj"
+        )
+
+        self.assertIsNone(model.render_mesh)
+        self.assertEqual(len(self.window.scene.models), 1)
+
+    def test_load_multiple_models(self):
+        first = self.controller.load_model(
+            FIXTURES / "triangle.obj"
+        )
+
+        second = self.controller.load_model(
+            FIXTURES / "textured_cube.obj"
+        )
+
+        self.assertNotEqual(first.id, second.id)
+        self.assertEqual(len(self.window.scene.models), 2)
+
+        self.assertEqual(
+            self.window.scene.get_active_model(),
+            second
+        )
+
+    def test_load_same_file_twice(self):
+        first = self.controller.load_model(
+            FIXTURES / "triangle.obj"
+        )
+
+        second = self.controller.load_model(
+            FIXTURES / "triangle.obj"
+        )
+
+        self.assertNotEqual(first.id, second.id)
+        self.assertIsNot(first.mesh, second.mesh)
+
+    def test_invalid_model(self):
+        with self.assertRaises(ValueError):
+            self.controller.load_model(
+                FIXTURES / "invalid.obj"
+            )
+
+        self.assertEqual(self.window.scene.models, [])
+
+    def test_missing_file(self):
+        with self.assertRaises(FileNotFoundError):
+            self.controller.load_model(
+                FIXTURES / "missing.obj"
+            )
+
+        self.assertEqual(self.window.scene.models, [])
+
+    def test_failed_preparation(self):
+        self.mock_prepare.side_effect = ValueError(
+            "Ошибка подготовки"
+        )
+
+        with self.assertRaises(ValueError):
+            self.controller.load_model(
+                FIXTURES / "triangle.obj"
+            )
+
+        self.assertEqual(self.window.scene.models, [])
+
+    @patch("gui.controller.filedialog.askopenfilename")
+    def test_open_model(self, mock_dialog):
+        mock_dialog.return_value = str(
+            FIXTURES / "triangle.obj"
+        )
+
+        self.controller.open_model()
+
+        self.assertEqual(len(self.window.scene.models), 1)
+
+        self.window.refresh_model_list.assert_called_once()
+
+        self.window.set_status.assert_called_once_with(
+            "Загружена модель: triangle"
+        )
+
+    @patch("gui.controller.filedialog.askopenfilename")
+    def test_cancel_open(self, mock_dialog):
+        mock_dialog.return_value = ""
+
+        self.controller.open_model()
+
+        self.assertEqual(self.window.scene.models, [])
+
+        self.window.refresh_model_list.assert_not_called()
+
+    @patch("gui.controller.messagebox.showerror")
+    @patch("gui.controller.filedialog.askopenfilename")
+    def test_open_invalid_file(
+        self, mock_dialog, mock_error
+    ):
+        mock_dialog.return_value = str(
+            FIXTURES / "invalid.obj"
+        )
+
+        self.controller.open_model()
+
+        mock_error.assert_called_once()
+
+        self.assertEqual(self.window.scene.models, [])
+
+    def test_select_model(self):
+        first = self.controller.load_model(
+            FIXTURES / "triangle.obj"
+        )
+
+        self.controller.load_model(
+            FIXTURES / "textured_cube.obj"
+        )
+
+        self.window.model_list.curselection.return_value = (0,)
+
+        self.controller.select_model()
+
+        self.assertEqual(
+            self.window.scene.get_active_model(),
+            first
+        )
+
+    def test_empty_selection(self):
+        model = self.controller.load_model(
+            FIXTURES / "triangle.obj"
+        )
+
+        self.window.model_list.curselection.return_value = ()
+
+        self.controller.select_model()
+
+        self.assertEqual(
+            self.window.scene.get_active_model(),
+            model
+        )
+
+    @patch("gui.controller.messagebox.askyesno")
+    def test_remove_model(self, mock_confirm):
+        mock_confirm.return_value = True
+
+        self.controller.load_model(
+            FIXTURES / "triangle.obj"
+        )
+
+        self.controller.remove_model()
+
+        self.assertEqual(self.window.scene.models, [])
+
+        self.assertIsNone(
+            self.window.scene.get_active_model()
+        )
+
+        self.window.refresh_model_list.assert_called_once()
+
+    @patch("gui.controller.messagebox.askyesno")
+    def test_cancel_remove(self, mock_confirm):
+        mock_confirm.return_value = False
+
+        self.controller.load_model(
+            FIXTURES / "triangle.obj"
+        )
+
+        self.controller.remove_model()
+
+        self.assertEqual(len(self.window.scene.models), 1)
+
+    @patch("gui.controller.messagebox.askyesno")
+    def test_remove_without_model(self, mock_confirm):
+        self.controller.remove_model()
+
+        mock_confirm.assert_not_called()
+
+    @patch("gui.controller.filedialog.asksaveasfilename")
+    def test_save_model(self, mock_dialog):
+        model = self.controller.load_model(
+            FIXTURES / "triangle.obj"
+        )
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "saved.obj"
+            mock_dialog.return_value = str(path)
+
+            self.controller.save_model()
+
+            self.assertTrue(path.exists())
+
+            restored = read_obj(path)
+
+        self.assertEqual(restored, model.mesh)
+
+    @patch("gui.controller.write_obj")
+    @patch("gui.controller.filedialog.asksaveasfilename")
+    def test_cancel_save(self, mock_dialog, mock_writer):
+        self.controller.load_model(
+            FIXTURES / "triangle.obj"
+        )
+
+        mock_dialog.return_value = ""
+
+        self.controller.save_model()
+
+        mock_writer.assert_not_called()
+
+    @patch("gui.controller.filedialog.asksaveasfilename")
+    def test_save_without_model(self, mock_dialog):
+        self.controller.save_model()
+
+        mock_dialog.assert_not_called()
+
+    @patch("gui.controller.messagebox.showerror")
+    @patch("gui.controller.write_obj")
+    @patch("gui.controller.filedialog.asksaveasfilename")
+    def test_save_error(
+        self, mock_dialog, mock_writer, mock_error
+    ):
+        self.controller.load_model(
+            FIXTURES / "triangle.obj"
+        )
+
+        mock_dialog.return_value = "saved.obj"
+        mock_writer.side_effect = OSError("Ошибка записи")
+
+        self.controller.save_model()
+
+        mock_error.assert_called_once()
+
+    def test_controls_without_model(self):
+        self.controller.update_model_controls()
+
+        self.window.buttons["remove_model"].configure.assert_called_once_with(
+            state="disabled"
+        )
+
+    def test_controls_with_model(self):
+        self.controller.load_model(
+            FIXTURES / "triangle.obj"
+        )
+
+        self.controller.update_model_controls()
+
+        self.window.buttons["remove_model"].configure.assert_called_once_with(
+            state="normal"
+        )
+
+    def test_bind_events(self):
+        self.controller.bind_events()
+
+        self.window.buttons["add_model"].configure.assert_called_once_with(
+            command=self.controller.open_model,
+            state="normal"
+        )
+
+        self.window.model_list.bind.assert_called_once_with(
+            "<<ListboxSelect>>",
+            self.controller.select_model
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
