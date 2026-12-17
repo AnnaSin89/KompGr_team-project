@@ -1,4 +1,5 @@
 from math import sin, cos
+from copy import deepcopy
 
 from core.transform import Transform
 from core.mesh import Mesh
@@ -70,7 +71,17 @@ def model_matrix(transform: Transform) -> Matrix4:
 
 
 def normal_matrix(transform: Transform) -> Matrix3:
-    raise NotImplementedError("Часть 2: normal_matrix")
+    matrix = model_matrix(transform)
+
+    data = []
+
+    for i in range(3):
+        row = []
+        for j in range(3):
+            row.append(matrix.data[i][j])
+        data.append(row)
+
+    return Matrix3(data).inverse().transpose()
 
 
 def transform_point(point: Vector3, matrix: Matrix4) -> Vector3:
@@ -81,4 +92,18 @@ def transform_point(point: Vector3, matrix: Matrix4) -> Vector3:
 
 
 def transform_mesh(mesh: Mesh, transform: Transform) -> Mesh:
-    raise NotImplementedError("Часть 2: transform_mesh")
+    matrix = model_matrix(transform)
+    normals_matrix = normal_matrix(transform)
+
+    result = deepcopy(mesh)
+
+    for i in range(len(mesh.vertices)):
+        result.vertices[i] = transform_point(
+            mesh.vertices[i], matrix
+        )
+
+    for i in range(len(mesh.normals)):
+        normal = normals_matrix @ mesh.normals[i]
+        result.normals[i] = normal.normalized()
+
+    return result
