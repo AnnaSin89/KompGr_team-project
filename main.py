@@ -1,8 +1,14 @@
-"""Точка входа. GUI будет подключён Викой."""
+import tkinter as tk
+
+from gui.main_window import MainWindow
 
 
 def main() -> None:
-    print("Software Renderer: стартовый каркас. Интерфейс ещё не реализован.")
+    root = tk.Tk()
+
+    window = MainWindow(root)
+
+    root.mainloop()
 
 
 if __name__ == "__main__":
