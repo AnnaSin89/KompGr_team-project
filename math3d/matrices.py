@@ -40,13 +40,67 @@ class Matrix3:
         return result
 
     def __matmul__(self, other: Matrix3 | Vector3) -> Matrix3 | Vector3:
-        raise NotImplementedError("Часть 2: Matrix3.__matmul__")
+        if isinstance(other, Vector3):
+            values = [other.x, other.y, other.z]
+            result = [0, 0, 0]
+
+            for i in range(3):
+                for j in range(3):
+                    result[i] += self.data[i][j] * values[j]
+
+            return Vector3(result[0], result[1], result[2])
+
+        if isinstance(other, Matrix3):
+            result = Matrix3.zero()
+
+            for i in range(3):
+                for j in range(3):
+                    for k in range(3):
+                        result.data[i][j] += (
+                                self.data[i][k] * other.data[k][j]
+                        )
+
+            return result
+
+        raise TypeError("Неподдерживаемый тип")
 
     def transpose(self) -> Matrix3:
-        raise NotImplementedError("Часть 2: Matrix3.transpose")
+        result = Matrix3.zero()
+
+        for i in range(3):
+            for j in range(3):
+                result.data[i][j] = self.data[j][i]
+
+        return result
 
     def inverse(self) -> Matrix3:
-        raise NotImplementedError("Часть 2: Matrix3.inverse")
+        a = [row.copy() for row in self.data]
+        result = Matrix3.identity().data
+
+        for i in range(3):
+            pivot = max(range(i, 3), key=lambda k: abs(a[k][i]))
+
+            if a[pivot][i] == 0:
+                raise ValueError("Обратная матрица не существует")
+
+            a[i], a[pivot] = a[pivot], a[i]
+            result[i], result[pivot] = result[pivot], result[i]
+
+            divisor = a[i][i]
+
+            for j in range(3):
+                a[i][j] /= divisor
+                result[i][j] /= divisor
+
+            for k in range(3):
+                if k != i:
+                    factor = a[k][i]
+
+                    for j in range(3):
+                        a[k][j] -= factor * a[i][j]
+                        result[k][j] -= factor * result[i][j]
+
+        return Matrix3(result)
 
     @classmethod
     def identity(cls) -> Matrix3:
