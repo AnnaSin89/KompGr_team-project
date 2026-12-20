@@ -1,6 +1,7 @@
 
 import tkinter as tk
 from tkinter import ttk
+from gui.viewport import Viewport
 
 from core.scene import Scene
 from core.render_settings import RenderSettings
@@ -43,6 +44,8 @@ class MainWindow:
 
         self.controller = Controller(self)
         self.controller.bind_events()
+
+        self.controller.request_redraw()
 
     def _create_menu(self):
         self.menu_bar = tk.Menu(self.root)
@@ -235,8 +238,12 @@ class MainWindow:
             highlightthickness=0
         )
 
-        self.canvas.pack(
-            fill="both", expand=True
+        self.canvas.pack(fill="both", expand=True)
+
+        self.viewport = Viewport(
+            self.canvas,
+            self.scene,
+            self.settings
         )
 
     def _create_transform_panel(self):

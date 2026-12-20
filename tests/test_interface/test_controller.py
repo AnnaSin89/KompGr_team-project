@@ -329,6 +329,59 @@ class ControllerTest(unittest.TestCase):
             self.controller.select_model
         )
 
+    def test_request_redraw(self):
+        self.controller.request_redraw()
+
+        self.window.root.after.assert_called_once_with(
+            100,
+            self.controller.redraw
+        )
+
+    def test_cancel_previous_redraw(self):
+        self.controller.redraw_job = "after1"
+
+        self.controller.request_redraw()
+
+        self.window.root.after_cancel.assert_called_once_with(
+            "after1"
+        )
+
+    def test_redraw(self):
+        self.controller.redraw_job = "after1"
+
+        self.controller.redraw()
+
+        self.window.viewport.redraw.assert_called_once()
+        self.assertIsNone(self.controller.redraw_job)
+
+    def test_redraw_without_renderer(self):
+        self.window.viewport.redraw.side_effect = (
+            NotImplementedError
+        )
+
+        self.controller.redraw()
+
+        self.window.viewport.clear.assert_called_once()
+
+        self.window.set_status.assert_called_with(
+            "Рендер пока не реализован"
+        )
+
+    def test_redraw_error(self):
+        self.window.viewport.redraw.side_effect = (
+            ValueError("Ошибка рендера")
+        )
+
+        with patch.object(
+            self.controller,
+            "show_error"
+        ) as show_error:
+            self.controller.redraw()
+
+            show_error.assert_called_once()
+
+        self.window.viewport.clear.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

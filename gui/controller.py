@@ -10,6 +10,7 @@ from renderer.render_engine import prepare_mesh
 class Controller:
 
     def __init__(self, window):
+        self.redraw_job = None
         self.window = window
         self.scene = window.scene
         self.next_model_id = max(
@@ -55,6 +56,11 @@ class Controller:
         )
 
         self.update_model_controls()
+
+        self.window.canvas.bind(
+            "<Configure>",
+            self.request_redraw
+        )
 
     def load_model(self, path: str | Path) -> Model:
         mesh = read_obj(path)
@@ -108,6 +114,8 @@ class Controller:
 
         self.window.set_status(message)
 
+        self.request_redraw()
+
     def select_model(self, event=None):
         selection = self.window.model_list.curselection()
 
@@ -151,6 +159,8 @@ class Controller:
         self.window.set_status(
             f"Модель удалена. Моделей: {len(self.scene.models)}"
         )
+
+        self.request_redraw()
 
     def save_model(self):
         model = self.scene.get_active_model()
@@ -211,3 +221,31 @@ class Controller:
         self.window.set_status(
             f"Ошибка: {error}"
         )
+
+    def request_redraw(self, event=None):
+        # Отменяем предыдущее запланированное обновление
+        if self.redraw_job is not None:
+            self.window.root.after_cancel(
+                self.redraw_job
+            )
+
+        self.redraw_job = self.window.root.after(
+            100,
+            self.redraw
+        )
+
+    def redraw(self):
+        self.redraw_job = None
+
+        try:
+            self.window.viewport.redraw()
+
+        except NotImplementedError:
+            self.window.viewport.clear()
+            self.window.set_status(
+                "Рендер пока не реализован"
+            )
+
+        except (ValueError, OSError) as error:
+            self.window.viewport.clear()
+            self.show_error(error)
