@@ -1,4 +1,3 @@
-
 import tkinter as tk
 from tkinter import ttk
 from gui.viewport import Viewport
@@ -20,6 +19,7 @@ class MainWindow:
         self.root.minsize(900, 600)
 
         self.transform_vars = {}
+        self.transform_entries = {}
         self.render_vars = {}
         self.buttons = {}
 
@@ -64,7 +64,7 @@ class MainWindow:
             state="disabled"
         )
         self.file_menu.add_command(
-            label="Сохранить с трансформациями",
+            label="Сохранить с трансформациями",        
             state="disabled"
         )
         self.file_menu.add_separator()
@@ -290,12 +290,14 @@ class MainWindow:
 
                 self.transform_vars[key][axis] = variable
 
-                ttk.Entry(
+                entry = ttk.Entry(
                     axes_frame,
                     textvariable=variable,
                     width=7,
                     state="disabled"
-                ).grid(
+                )
+                self.transform_entries[key, axis] = entry
+                entry.grid(
                     row=1,
                     column=column,
                     padx=3

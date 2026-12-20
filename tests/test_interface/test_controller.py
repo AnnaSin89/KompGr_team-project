@@ -1,6 +1,8 @@
-
 import unittest
 from copy import deepcopy
+from math import pi
+from core.transform import Transform
+from math3d.vectors import Vector3
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
@@ -21,9 +23,18 @@ class ControllerTest(unittest.TestCase):
 
         self.window.buttons = {
             "add_model": Mock(),
-            "remove_model": Mock()
+            "remove_model": Mock(),
+            **{key: Mock() for key in ("apply_transform", "reset_transform", "remove_vertices", "remove_faces")}
         }
 
+        self.window.transform_vars = {
+            key: {axis: Mock() for axis in ("x", "y", "z")}
+            for key in ("translation", "rotation", "scale")
+        }
+        self.window.transform_entries = {
+            (key, axis): Mock() for key in self.window.transform_vars
+            for axis in ("x", "y", "z")
+        }
         self.controller = Controller(self.window)
 
         self.prepare_patcher = patch(
@@ -301,7 +312,7 @@ class ControllerTest(unittest.TestCase):
     def test_controls_without_model(self):
         self.controller.update_model_controls()
 
-        self.window.buttons["remove_model"].configure.assert_called_once_with(
+        self.window.buttons["remove_model"].configure.assert_called_once_with(   
             state="disabled"
         )
 
@@ -312,14 +323,14 @@ class ControllerTest(unittest.TestCase):
 
         self.controller.update_model_controls()
 
-        self.window.buttons["remove_model"].configure.assert_called_once_with(
+        self.window.buttons["remove_model"].configure.assert_called_once_with(   
             state="normal"
         )
 
     def test_bind_events(self):
         self.controller.bind_events()
 
-        self.window.buttons["add_model"].configure.assert_called_once_with(
+        self.window.buttons["add_model"].configure.assert_called_once_with(      
             command=self.controller.open_model,
             state="normal"
         )
@@ -381,6 +392,122 @@ class ControllerTest(unittest.TestCase):
             show_error.assert_called_once()
 
         self.window.viewport.clear.assert_called_once()
+
+
+    def set_transform_input(self, scale="2"):
+        for key, value in (("translation", "3"), ("rotation", "90"), ("scale", scale)):
+            for variable in self.window.transform_vars[key].values():
+                variable.get.return_value = value
+
+    def test_apply_transform(self):
+        model = self.controller.load_model(FIXTURES / "triangle.obj")
+        original = deepcopy(model.mesh)
+        self.set_transform_input()
+        self.controller.apply_transform()
+        self.assertEqual(model.transform.translation, Vector3(3, 3, 3))
+        self.assertAlmostEqual(model.transform.rotation.x, pi / 2)
+        self.assertEqual(model.transform.scale, Vector3(2, 2, 2))
+        self.assertEqual(model.mesh, original)
+        self.mock_prepare.assert_called_once()
+        self.window.root.after.assert_called_once()
+
+    @patch("gui.controller.messagebox.showerror")
+    def test_invalid_scale(self, error):
+        model = self.controller.load_model(FIXTURES / "triangle.obj")
+        self.set_transform_input("0")
+        self.controller.apply_transform()
+        self.assertEqual(model.transform, Transform())
+        error.assert_called_once()
+
+    @patch("gui.controller.messagebox.showerror")
+    def test_nonfinite_transform(self, error):
+        model = self.controller.load_model(FIXTURES / "triangle.obj")
+        self.set_transform_input("nan")
+        self.controller.apply_transform()
+        self.assertEqual(model.transform, Transform())
+        error.assert_called_once()
+
+    def test_reset_transform(self):
+        model = self.controller.load_model(FIXTURES / "triangle.obj")
+        model.transform.scale = Vector3(2, 3, 4)
+        self.controller.reset_transform()
+        self.assertEqual(model.transform, Transform())
+
+    def test_refresh_transform_fields(self):
+        model = self.controller.load_model(FIXTURES / "triangle.obj")
+        model.transform.rotation.x = pi / 2
+        self.controller.refresh_transform_fields()
+        self.window.transform_vars["rotation"]["x"].set.assert_called_with("90.0")
+
+    @patch("gui.controller.write_obj")
+    @patch("gui.controller.transform_mesh")
+    @patch("gui.controller.filedialog.asksaveasfilename", return_value="saved.obj")
+    def test_save_transformed(self, dialog, transform, writer):
+        model = self.controller.load_model(FIXTURES / "triangle.obj")
+        self.controller.save_transformed()
+        transform.assert_called_once_with(model.mesh, model.transform)
+        writer.assert_called_once_with(transform.return_value, "saved.obj")
+
+    @patch("gui.controller.messagebox.showerror")
+    @patch("gui.controller.write_obj")
+    @patch("gui.controller.transform_mesh", side_effect=NotImplementedError)
+    @patch("gui.controller.filedialog.asksaveasfilename", return_value="saved.obj")
+    def test_save_transformed_unavailable(self, dialog, transform, writer, error):
+        self.controller.load_model(FIXTURES / "triangle.obj")
+        self.controller.save_transformed()
+        writer.assert_not_called()
+        error.assert_called_once()
+
+    def test_parse_indices(self):
+        self.assertEqual(self.controller.parse_indices("1, 3", 3), [0, 2])
+        for text in ("0", "4", "abc", "", "1,"):
+            with self.assertRaises(ValueError):
+                self.controller.parse_indices(text, 3)
+
+    @patch("gui.controller.simpledialog.askstring", return_value="1")
+    def test_delete_vertices(self, dialog):
+        model = self.controller.load_model(FIXTURES / "textured_cube.obj")
+        self.controller.delete_vertices()
+        self.assertEqual(len(model.mesh.vertices), 7)
+        self.assertEqual(model.mesh, model.render_mesh)
+        self.assertIsNot(model.mesh, model.render_mesh)
+        self.assertEqual(self.mock_prepare.call_count, 2)
+
+    @patch("gui.controller.messagebox.askyesnocancel", return_value=False)
+    @patch("gui.controller.simpledialog.askstring", return_value="1")
+    def test_delete_faces(self, dialog, cleanup):
+        model = self.controller.load_model(FIXTURES / "textured_cube.obj")
+        self.controller.delete_faces()
+        self.assertEqual(len(model.mesh.faces), 5)
+        self.assertEqual(len(model.mesh.vertices), 8)
+
+    @patch("gui.controller.simpledialog.askstring", return_value=None)
+    def test_cancel_geometry_edit(self, dialog):
+        model = self.controller.load_model(FIXTURES / "triangle.obj")
+        original = model.mesh
+        self.controller.delete_vertices()
+        self.assertIs(model.mesh, original)
+        self.mock_prepare.assert_called_once()
+
+    @patch("gui.controller.messagebox.showerror")
+    @patch("gui.controller.simpledialog.askstring", return_value="1")
+    def test_edit_preparation_failure(self, dialog, error):
+        model = self.controller.load_model(FIXTURES / "textured_cube.obj")
+        original = model.mesh
+        prepared = model.render_mesh
+        self.mock_prepare.side_effect = ValueError("Ошибка")
+        self.controller.delete_vertices()
+        self.assertIs(model.mesh, original)
+        self.assertIs(model.render_mesh, prepared)
+        error.assert_called_once()
+
+    @patch("gui.controller.simpledialog.askstring", return_value="1")
+    def test_edit_without_renderer(self, dialog):
+        model = self.controller.load_model(FIXTURES / "textured_cube.obj")
+        self.mock_prepare.side_effect = NotImplementedError
+        self.controller.delete_vertices()
+        self.assertEqual(len(model.mesh.vertices), 7)
+        self.assertIsNone(model.render_mesh)
 
 
 if __name__ == "__main__":
